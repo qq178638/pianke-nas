@@ -11,6 +11,8 @@ const MEDIA_COLUMNS = `
   metadata_attempts, metadata_retry_at, watch_seconds, play_count, last_viewed_at, discovered_at, updated_at
 `;
 
+const filenameCollator = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' });
+
 interface MediaRecord {
   [key: string]: unknown;
   id: number;
@@ -459,9 +461,11 @@ export class MediaDatabase {
     const records = this.db.prepare(`
       SELECT ${MEDIA_COLUMNS} FROM media
       WHERE missing = 0 AND metadata_status = 'ready' AND folder = ?
-      ORDER BY mtime_ms DESC, id DESC LIMIT ? OFFSET ?
-    `).all(folder, limit, offset) as unknown as MediaRecord[];
-    return records.map(mapRecord);
+      ORDER BY id ASC
+    `).all(folder) as unknown as MediaRecord[];
+    return records.map(mapRecord)
+      .sort((left, right) => filenameCollator.compare(left.filename, right.filename) || left.id - right.id)
+      .slice(offset, offset + limit);
   }
 
   libraryVideoCount(query: string): number {

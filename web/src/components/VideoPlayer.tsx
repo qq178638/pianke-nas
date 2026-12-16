@@ -3,7 +3,7 @@ import {
   Check, Gauge, Heart, Info, Maximize2, Minimize2, Pause, Play, RotateCcw, SlidersHorizontal, Volume2, VolumeX,
 } from 'lucide-react';
 import {
-  forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
+  forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties,
 } from 'react';
 import { acquireHls, ApiError, registerView, releaseHls, resolveServerUrl, saveProgress } from '../api';
 import { codecLabel, formatDuration, formatSizeLabel, resolutionLabel } from '../format';
@@ -80,6 +80,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
   const [slowLoad, setSlowLoad] = useState(false);
   const [waitingAnalysis, setWaitingAnalysis] = useState(false);
   const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
+  const [displayTime, setDisplayTime] = useState(() => initialStart(item));
   const rateRef = useRef(playbackRate);
   rateRef.current = playbackRate;
   const previousQuality = useRef(quality);
@@ -104,6 +105,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
     if (!video) return;
     const position = kind === 'direct' ? video.currentTime || 0 : hlsOffset + (video.currentTime || 0);
     actualTimeRef.current = position;
+    setDisplayTime(position);
     const total = item.duration ?? (kind === 'direct' ? video.duration || null : video.duration ? hlsOffset + video.duration : null);
     const complete = Boolean(total && total > 0 && position >= Math.min(total * 0.9, total - 1.5));
     watchedRef.current = watchedRef.current || complete;
@@ -368,60 +370,76 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
     setBuffering(false);
   };
 
+  const replayPlayback = useCallback(() => {
+    const video = videoRef.current;
+    endedRef.current = false;
+    setEnded(false);
+    watchedRef.current = true;
+    setDisplayTime(0);
+    if (kind === 'hls' && hlsOffset > 0.2) {
+      setHlsStart(0);
+      setHlsOffset(0);
+      actualTimeRef.current = 0;
+      setReloadKey((value) => value + 1);
+      return;
+    }
+    if (video) {
+      video.currentTime = 0;
+      actualTimeRef.current = 0;
+      void tryPlay();
+    }
+  }, [hlsOffset, kind, tryPlay]);
+
+  const togglePlayback = useCallback(() => {
+    const video = videoRef.current;
+    if (!video || error) return;
+    if (ended) {
+      replayPlayback();
+    } else if (video.paused) {
+      void tryPlay();
+    } else {
+      video.pause();
+    }
+  }, [ended, error, replayPlayback, tryPlay]);
+
+  const seekToTime = useCallback((seconds: number) => {
+    const video = videoRef.current;
+    if (!video || error) return;
+    const target = Math.max(0, Math.min(seconds, duration || seconds));
+    const wasEnded = endedRef.current;
+    endedRef.current = false;
+    setEnded(false);
+    setDisplayTime(target);
+    if (kind === 'direct') {
+      video.currentTime = target;
+      actualTimeRef.current = target;
+      if (wasEnded) void tryPlay();
+      return;
+    }
+    const availableEnd = hlsOffset + (Number.isFinite(video.duration) ? video.duration : 0);
+    if (target < hlsOffset - 0.15 || target > availableEnd) {
+      setHlsStart(Math.floor(target));
+      setHlsOffset(Math.floor(target));
+      actualTimeRef.current = target;
+      setReloadKey((value) => value + 1);
+    } else {
+      video.currentTime = Math.max(0, target - hlsOffset);
+      actualTimeRef.current = target;
+    }
+  }, [duration, error, hlsOffset, kind, tryPlay]);
+
   useImperativeHandle(ref, () => ({
     pause() {
       videoRef.current?.pause();
     },
     togglePlay() {
-      const video = videoRef.current;
-      if (!video || error) return;
-      if (ended) {
-        this.replay();
-      } else if (video.paused) {
-        void tryPlay();
-      } else {
-        video.pause();
-      }
+      togglePlayback();
     },
     seekTo(seconds) {
-      const video = videoRef.current;
-      if (!video || error) return;
-      const target = Math.max(0, Math.min(seconds, duration || seconds));
-      endedRef.current = false;
-      setEnded(false);
-      if (kind === 'direct') {
-        video.currentTime = target;
-        actualTimeRef.current = target;
-        return;
-      }
-      const availableEnd = hlsOffset + (Number.isFinite(video.duration) ? video.duration : 0);
-      if (target < hlsOffset - 0.15 || target > availableEnd) {
-        setHlsStart(Math.floor(target));
-        setHlsOffset(Math.floor(target));
-        actualTimeRef.current = target;
-        setReloadKey((value) => value + 1);
-      } else {
-        video.currentTime = Math.max(0, target - hlsOffset);
-        actualTimeRef.current = target;
-      }
+      seekToTime(seconds);
     },
     replay() {
-      const video = videoRef.current;
-      endedRef.current = false;
-      setEnded(false);
-      watchedRef.current = true;
-      if (kind === 'hls' && hlsOffset > 0.2) {
-        setHlsStart(0);
-        setHlsOffset(0);
-        actualTimeRef.current = 0;
-        setReloadKey((value) => value + 1);
-        return;
-      }
-      if (video) {
-        video.currentTime = 0;
-        actualTimeRef.current = 0;
-        void tryPlay();
-      }
+      replayPlayback();
     },
     getActualTime: actualTime,
     nudgeVolume() {
@@ -432,7 +450,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
       setMuted(next);
       if (!next) void tryPlay();
     },
-  }), [actualTime, duration, ended, error, hlsOffset, kind, tryPlay]);
+  }), [actualTime, replayPlayback, seekToTime, togglePlayback, tryPlay]);
 
   const toggleMute = () => {
     const video = videoRef.current;
@@ -474,7 +492,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
         onTimeUpdate={reportTime}
         onEnded={handleEnded}
         onError={handleVideoError}
-        onClick={(event) => event.stopPropagation()}
       />
 
       {!hideChrome && (
@@ -515,6 +532,10 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
           )}
 
           <aside className="reel-rail" data-no-swipe>
+            <button className={`rail-button rail-button--play ${playing ? 'is-playing' : ''}`} aria-label={playing ? '暂停' : '播放'} onClick={(event) => { event.stopPropagation(); togglePlayback(); }}>
+              <span className="rail-button__icon">{playing ? <Pause size={23} fill="currentColor" /> : <Play size={23} fill="currentColor" />}</span>
+              <span>{playing ? '暂停' : '播放'}</span>
+            </button>
             <button className={`rail-button rail-button--like ${item.favorite ? 'is-active' : ''}`} aria-label={item.favorite ? '取消收藏' : '收藏'} onClick={(event) => { event.stopPropagation(); onToggleFavorite(item.id); }}>
               <span className="rail-button__icon"><Heart size={25} fill={item.favorite ? 'currentColor' : 'none'} /></span>
               <span>{item.favorite ? '已收藏' : '收藏'}</span>
@@ -557,9 +578,17 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
               <span>{formatDuration(item.duration)}</span><i /> <span>{meta}</span>
               {item.watched && <span className="watched-tag">看过</span>}
             </div>
-            <div className="reel-progress" aria-label={`已播放 ${Math.round((duration ? Math.min(1, actualTimeRef.current / duration) : 0) * 100)}%`}>
-              <span style={{ width: `${duration ? Math.min(100, Math.max(0, actualTimeRef.current / duration) * 100) : 0}%` }} />
-            </div>
+            <input
+              className="reel-progress-slider"
+              type="range"
+              min={0}
+              max={Math.max(1, duration || 1)}
+              step={0.1}
+              value={Math.min(displayTime, Math.max(1, duration || 1))}
+              onChange={(event) => seekToTime(Number(event.target.value))}
+              style={{ '--played': `${duration ? Math.min(100, Math.max(0, displayTime / duration) * 100) : 0}%` } as CSSProperties}
+              aria-label={`播放进度，已播放 ${Math.round((duration ? Math.min(1, displayTime / duration) : 0) * 100)}%`}
+            />
           </div>
 
           <button className="play-ghost" data-no-swipe aria-label={playing ? '暂停' : '播放'} onClick={(event) => { event.stopPropagation(); const video = videoRef.current; if (!video) return; if (ended) { (ref as React.RefObject<VideoPlayerHandle>).current?.replay(); } else if (video.paused) void tryPlay(); else video.pause(); }}>

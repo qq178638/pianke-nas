@@ -126,4 +126,11 @@ describe('media database and feed', () => {
     expect(db.getById(id)).toMatchObject({ metadataStatus: 'error', metadataAttempts: 3, metadataRetryAt: null });
     expect(db.nextMetadataRetryAt()).toBeNull();
   });
+
+  it('sorts videos in a folder by natural filename order', () => {
+    const files = [file('clip 10', '旅行', 401), file('clip 2', '旅行', 402), file('alpha 1', '旅行', 403)];
+    db.applyScan(files, [path.join(root, 'media')], Date.now());
+    for (const item of files) markReady(item);
+    expect(db.folderVideos('旅行', 20, 0).map((row) => row.title)).toEqual(['alpha 1', 'clip 2', 'clip 10']);
+  });
 });
