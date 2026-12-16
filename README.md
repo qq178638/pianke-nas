@@ -71,7 +71,7 @@ http://NAS的局域网IP:8686
 
 遇到空页面时打开容器的日志，查看“媒体目录”；最常见原因是 Compose 中的 NAS 视频路径没有改成真实存在的共享文件夹，或者该共享文件夹没有授权给 Docker 读取。不要填浏览器地址，也不要填 `/volume1/docker/pianke` 这样的程序目录。
 
-需要云端自动构建、绿联云从 GitHub Container Registry 拉取镜像时，使用 [云端镜像仓库发布说明](REGISTRY-UPDATE.md)、[GitHub Actions 工作流](.github/workflows/publish-image.yml) 和 [仓库版 Compose 模板](docker-compose.registry.example.yml)。首次发布需要把源码放到你的 GitHub 仓库并运行工作流。
+云端镜像仓库已经发布到 [ghcr.io/qq178638/pianke-nas](https://github.com/qq178638/pianke-nas/pkgs/container/pianke-nas)，包含 amd64 与 arm64。绿联云直接使用 [docker-compose.registry.yml](docker-compose.registry.yml) 即可从云端拉取 `latest`；后续发布和自动更新说明见 [REGISTRY-UPDATE.md](REGISTRY-UPDATE.md)。
 
 ## 安卓客户端
 
