@@ -2,9 +2,18 @@
 
 镜像仓库保存的是片刻服务端程序，不上传 NAS 里的任何视频、索引、收藏或播放记录。视频和数据库仍然留在 NAS。
 
-仓库已经准备好 GitHub Actions 发布流程：`.github/workflows/publish-image.yml`。它会在 GitHub 云端同时构建 `linux/amd64` 与 `linux/arm64`，推送到 GitHub Container Registry（GHCR），不需要在 NAS 上编译。
+云端仓库已经发布：[github.com/qq178638/pianke-nas](https://github.com/qq178638/pianke-nas)。GitHub Actions 已成功构建并推送 `linux/amd64` 与 `linux/arm64` 镜像到公开的 GitHub Container Registry（GHCR），不需要在 NAS 上编译。
 
-## 一次性配置
+当前可直接使用：
+
+```text
+ghcr.io/qq178638/pianke-nas:1.0.4
+ghcr.io/qq178638/pianke-nas:latest
+```
+
+`latest` 已匿名验证包含 amd64 与 arm64 两种架构。
+
+## 后续发布新版
 
 1. 在 GitHub 创建一个仓库，把本项目源代码推送到该仓库。`dist/`、本机密钥、转码缓存和演示视频已被忽略，不需要上传。
 2. 打开仓库的 **Actions**，允许运行工作流。
@@ -21,12 +30,12 @@
 
 ## 绿联云 Compose 配置
 
-复制 `docker-compose.registry.example.yml`，把 `YOUR_GITHUB_USER` 换成 GitHub 用户名，并修改视频目录：
+复制 `docker-compose.registry.yml` 或本目录的 Compose 模板，只需要修改视频目录：
 
 ```yaml
 services:
   pianke:
-    image: ghcr.io/YOUR_GITHUB_USER/pianke-nas:latest
+    image: ghcr.io/qq178638/pianke-nas:latest
     # 其余端口、卷和环境变量保持原有配置
 ```
 
@@ -55,7 +64,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
 
   pianke:
-    image: ghcr.io/YOUR_GITHUB_USER/pianke-nas:latest
+    image: ghcr.io/qq178638/pianke-nas:latest
     labels:
       com.centurylinklabs.watchtower.enable: "true"
     # 原有端口、卷和环境变量
