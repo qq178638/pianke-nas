@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">片刻</string>
+    <string name="brand_eyebrow">YOUR NAS · YOUR MOMENTS</string>
+    <string name="connect_title">连上 NAS，直接开刷</string>
+    <string name="connect_subtitle">不用建账号，不用整理片单。\n填一次地址，之后打开就是你的放映流。</string>
+    <string name="nas_address_label">NAS 地址</string>
+    <string name="nas_address_hint">192.168.1.20:8686</string>
+    <string name="nas_address_help">手机和 NAS 连在同一个 Wi‑Fi，填绿联云的局域网 IP 即可</string>
+    <string name="connect_action">连接并开始</string>
+    <string name="connecting_action">正在连接 NAS…</string>
+    <string name="connect_privacy">地址只保存在这台手机上 · 只播放 NAS 里的视频</string>
+    <string name="loading_title">片刻</string>
+    <string name="loading_message">正在进入你的放映流…</string>
+    <string name="exit_eyebrow">LEAVE THE REEL?</string>
+    <string name="exit_title">要暂时离开放映流吗？</string>
+    <string name="exit_message">回来时，会接着这次看到的位置。</string>
+    <string name="continue_watching">继续刷</string>
+    <string name="change_nas">更换 NAS</string>
+    <string name="exit_app">退出片刻</string>
+    <string name="logo_description">片刻标志</string>
+    <string name="address_input_description">NAS 地址</string>
+</resources>

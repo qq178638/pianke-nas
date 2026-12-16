@@ -1,0 +1,24 @@
+{
+  "name": "pianke-nas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "片刻 - 为个人 NAS 视频库打造的局域网短视频放映流",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c yellow,cyan \"npm --workspace server run dev\" \"npm --workspace web run dev\"",
+    "build": "npm --workspace web run build && npm --workspace server run build",
+    "start": "npm --workspace server run start",
+    "test": "npm --workspace server run test && npm --workspace web run test",
+    "typecheck": "npm --workspace server run typecheck && npm --workspace web run typecheck",
+    "android:assets": "node scripts/sync-android-assets.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

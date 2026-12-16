@@ -1,0 +1,27 @@
+# Replace YOUR_GITHUB_USER with the GitHub account or organization that owns the package.
+services:
+  pianke:
+    image: ghcr.io/YOUR_GITHUB_USER/pianke-nas:latest
+    container_name: pianke
+    restart: unless-stopped
+    ports:
+      - "8686:8686"
+    environment:
+      TZ: Asia/Hong_Kong
+      MEDIA_DIRS: /media
+      DATA_DIR: /data
+      CACHE_DIR: /cache
+      SCAN_INTERVAL_MINUTES: "60"
+      CACHE_MAX_GB: "20"
+      HLS_CONCURRENCY: "1"
+      HLS_PRESET: veryfast
+      HLS_CRF: "22"
+      METADATA_CONCURRENCY: "2"
+    volumes:
+      - "/volume1/请改成你的视频目录:/media:ro"
+      - pianke_data:/data
+      - pianke_cache:/cache
+
+volumes:
+  pianke_data:
+  pianke_cache:

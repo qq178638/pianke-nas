@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pianke_bg">#07080B</color>
+    <color name="pianke_panel">#11141A</color>
+    <color name="pianke_panel_bright">#181B22</color>
+    <color name="pianke_ink">#F8F3EA</color>
+    <color name="pianke_muted">#969AA5</color>
+    <color name="pianke_dim">#666B77</color>
+    <color name="pianke_cream">#F5DFBD</color>
+    <color name="pianke_coral">#FF765B</color>
+    <color name="pianke_orange">#FFAD5F</color>
+    <color name="pianke_error">#FFAB9F</color>
+</resources>
