@@ -1,7 +1,7 @@
-# Replace YOUR_GITHUB_USER with the GitHub account or organization that owns the package.
+# 公开 GHCR 镜像示例（实际用户为 qq178638）。
 services:
   pianke:
-    image: ghcr.io/YOUR_GITHUB_USER/pianke-nas:latest
+    image: ghcr.io/qq178638/pianke-nas:latest
     container_name: pianke
     restart: unless-stopped
     ports:
