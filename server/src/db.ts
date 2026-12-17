@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import type { FeedScope, MediaRow, ScanState } from './types.js';
-import { shuffle } from './utils.js';
+import { naturalSortKey, shuffle } from './utils.js';
 
 const MEDIA_COLUMNS = `
   id, path, root, rel_path, filename, title, folder, ext, size, mtime_ms, duration, width, height,
@@ -10,8 +10,6 @@ const MEDIA_COLUMNS = `
   metadata_status, thumbnail_status, thumbnail_version, metadata_error, missing, favorite, watched,
   metadata_attempts, metadata_retry_at, watch_seconds, play_count, last_viewed_at, discovered_at, updated_at
 `;
-
-const filenameCollator = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' });
 
 interface MediaRecord {
   [key: string]: unknown;
@@ -97,6 +95,7 @@ export interface ScannedFile {
   root: string;
   relPath: string;
   filename: string;
+  sortKey: string;
   title: string;
   folder: string;
   ext: string;
@@ -158,6 +157,7 @@ export class MediaDatabase {
         root TEXT NOT NULL,
         rel_path TEXT NOT NULL,
         filename TEXT NOT NULL,
+        sort_key TEXT NOT NULL DEFAULT '',
         title TEXT NOT NULL,
         folder TEXT NOT NULL,
         ext TEXT NOT NULL,
@@ -190,10 +190,11 @@ export class MediaDatabase {
         updated_at INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS idx_media_folder ON media(folder);
+      CREATE INDEX IF NOT EXISTS idx_media_folder_sort ON media(folder, metadata_status, missing, sort_key, id);
       CREATE INDEX IF NOT EXISTS idx_media_missing_watched ON media(missing, watched);
       CREATE INDEX IF NOT EXISTS idx_media_metadata ON media(metadata_status);
       CREATE INDEX IF NOT EXISTS idx_media_last_viewed ON media(last_viewed_at DESC);
-      PRAGMA user_version = 2;
+      PRAGMA user_version = 3;
       `);
       return;
     }
@@ -206,6 +207,22 @@ export class MediaDatabase {
           metadata_retry_at = NULL, thumbnail_status = 'pending' WHERE metadata_status = 'error';
         PRAGMA user_version = 2;
       `);
+    }
+    if (version < 3) {
+      const columns = this.db.prepare('PRAGMA table_info(media)').all() as unknown as Array<{ name: string }>;
+      if (!columns.some((column) => column.name === 'sort_key')) {
+        this.db.exec("ALTER TABLE media ADD COLUMN sort_key TEXT NOT NULL DEFAULT ''");
+      }
+      this.db.exec('BEGIN IMMEDIATE');
+      try {
+        const rows = this.db.prepare('SELECT id, filename FROM media ORDER BY id').all() as unknown as Array<{ id: number; filename: string }>;
+        const update = this.db.prepare('UPDATE media SET sort_key = ? WHERE id = ?');
+        for (const row of rows) update.run(naturalSortKey(row.filename), row.id);
+        this.db.exec('CREATE INDEX IF NOT EXISTS idx_media_folder_sort ON media(folder, metadata_status, missing, sort_key, id); PRAGMA user_version = 3; COMMIT;');
+      } catch (error) {
+        this.db.exec('ROLLBACK');
+        throw error;
+      }
     }
   }
 
@@ -239,11 +256,11 @@ export class MediaDatabase {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const insert = this.db.prepare(`
-        INSERT INTO media (path, root, rel_path, filename, title, folder, ext, size, mtime_ms, fingerprint, discovered_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO media (path, root, rel_path, filename, sort_key, title, folder, ext, size, mtime_ms, fingerprint, discovered_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       const update = this.db.prepare(`
-        UPDATE media SET root = ?, rel_path = ?, filename = ?, title = ?, folder = ?, ext = ?, size = ?, mtime_ms = ?,
+        UPDATE media SET root = ?, rel_path = ?, filename = ?, sort_key = ?, title = ?, folder = ?, ext = ?, size = ?, mtime_ms = ?,
           fingerprint = ?, missing = 0, metadata_status = 'pending', thumbnail_status = 'pending', thumbnail_version = thumbnail_version + 1,
           duration = NULL, width = NULL, height = NULL, rotation = 0, video_codec = NULL, audio_codec = NULL, container = NULL,
           bitrate = NULL, fps = NULL, is_portrait = 0, metadata_error = NULL, metadata_attempts = 0, metadata_retry_at = NULL,
@@ -262,11 +279,11 @@ export class MediaDatabase {
       for (const file of files) {
         const old = existing.get(file.path);
         if (!old) {
-          const result = insert.run(file.path, file.root, file.relPath, file.filename, file.title, file.folder, file.ext, file.size, file.mtimeMs, file.fingerprint, now, now);
+          const result = insert.run(file.path, file.root, file.relPath, file.filename, file.sortKey, file.title, file.folder, file.ext, file.size, file.mtimeMs, file.fingerprint, now, now);
           existing.set(file.path, { id: Number(result.lastInsertRowid), size: file.size, mtimeMs: file.mtimeMs, missing: false });
           added += 1;
         } else if (old.size !== file.size || Math.trunc(old.mtimeMs) !== Math.trunc(file.mtimeMs)) {
-          update.run(file.root, file.relPath, file.filename, file.title, file.folder, file.ext, file.size, file.mtimeMs, file.fingerprint, now, file.path);
+          update.run(file.root, file.relPath, file.filename, file.sortKey, file.title, file.folder, file.ext, file.size, file.mtimeMs, file.fingerprint, now, file.path);
           existing.set(file.path, { ...old, size: file.size, mtimeMs: file.mtimeMs, missing: false });
           updated += 1;
         } else if (old.missing) {
@@ -461,11 +478,9 @@ export class MediaDatabase {
     const records = this.db.prepare(`
       SELECT ${MEDIA_COLUMNS} FROM media
       WHERE missing = 0 AND metadata_status = 'ready' AND folder = ?
-      ORDER BY id ASC
-    `).all(folder) as unknown as MediaRecord[];
-    return records.map(mapRecord)
-      .sort((left, right) => filenameCollator.compare(left.filename, right.filename) || left.id - right.id)
-      .slice(offset, offset + limit);
+      ORDER BY sort_key ASC, filename COLLATE NOCASE ASC, id ASC LIMIT ? OFFSET ?
+    `).all(folder, limit, offset) as unknown as MediaRecord[];
+    return records.map(mapRecord);
   }
 
   libraryVideoCount(query: string): number {

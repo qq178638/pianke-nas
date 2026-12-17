@@ -17,7 +17,7 @@ services:
       HLS_CONCURRENCY: ${HLS_CONCURRENCY:-1}
       HLS_PRESET: ${HLS_PRESET:-veryfast}
       HLS_CRF: ${HLS_CRF:-22}
-      METADATA_CONCURRENCY: ${METADATA_CONCURRENCY:-2}
+      METADATA_CONCURRENCY: ${METADATA_CONCURRENCY:-1}
     volumes:
       - "${VIDEO_DIR:-/volume1/video}:/media:ro"
       - pianke_data:/data

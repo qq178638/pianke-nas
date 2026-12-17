@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import type { AppConfig } from './config.js';
 import { MediaDatabase, type ProbeResult, type ScannedFile } from './db.js';
 import { VIDEO_EXTENSIONS, type MediaRow, type ScanState } from './types.js';
-import { cleanTitle, errorMessage, fingerprint, mediaFolder, parseNumber, toPosix } from './utils.js';
+import { cleanTitle, errorMessage, fingerprint, mediaFolder, naturalSortKey, parseNumber, toPosix } from './utils.js';
 
 const execFileAsync = promisify(execFile);
 const IGNORED_DIRECTORIES = new Set(['@eadir', '#recycle', '#snapshot', '.trash', '$recycle.bin', 'system volume information']);
@@ -210,6 +210,7 @@ export class LibraryScanner {
           root,
           relPath,
           filename: entry.name,
+          sortKey: naturalSortKey(entry.name),
           title: cleanTitle(entry.name),
           folder: mediaFolder(root, relPath),
           ext: ext.slice(1),

@@ -9,6 +9,14 @@ export function cleanTitle(filename: string): string {
   return cleaned || filename;
 }
 
+/** Stable, allocation-light key stored in SQLite: case-insensitive and numeric-aware. */
+export function naturalSortKey(filename: string): string {
+  return filename
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/\d+/g, (digits) => digits.length >= 16 ? digits : digits.padStart(16, '0'));
+}
+
 export function toPosix(value: string): string {
   return value.split(path.sep).join('/');
 }

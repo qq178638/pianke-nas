@@ -22,7 +22,7 @@ beforeEach(() => {
   const mediaPath = path.join(media, '海边.mp4');
   fs.writeFileSync(mediaPath, Buffer.from(Array.from({ length: 2048 }, (_, index) => index % 251)));
   const stat = fs.statSync(mediaPath);
-  services.db.applyScan([{ path: mediaPath, root: media, relPath: '海边.mp4', filename: '海边.mp4', title: '海边', folder: 'media', ext: 'mp4', size: stat.size, mtimeMs: Math.trunc(stat.mtimeMs), fingerprint: fingerprint(stat.size, stat.mtimeMs) }], [media], Date.now());
+  services.db.applyScan([{ path: mediaPath, root: media, relPath: '海边.mp4', filename: '海边.mp4', sortKey: '海边.mp4', title: '海边', folder: 'media', ext: 'mp4', size: stat.size, mtimeMs: Math.trunc(stat.mtimeMs), fingerprint: fingerprint(stat.size, stat.mtimeMs) }], [media], Date.now());
   const id = services.db.existingFiles().get(mediaPath)!.id;
   services.db.setMetadata(id, { duration: 20, width: 1080, height: 1920, rotation: 0, videoCodec: 'h264', audioCodec: 'aac', container: 'mp4', bitrate: 1000, fps: 30, isPortrait: true });
 });

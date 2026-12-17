@@ -7,7 +7,7 @@
 当前可直接使用：
 
 ```text
-ghcr.io/qq178638/pianke-nas:1.0.5
+ghcr.io/qq178638/pianke-nas:1.0.6
 ghcr.io/qq178638/pianke-nas:latest
 ```
 

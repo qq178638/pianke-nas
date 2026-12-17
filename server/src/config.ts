@@ -46,6 +46,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     hlsCrf: numberFromEnv(env.HLS_CRF, 22, 16, 35),
     ffmpegPath: env.FFMPEG_PATH || 'ffmpeg',
     ffprobePath: env.FFPROBE_PATH || 'ffprobe',
-    metadataConcurrency: numberFromEnv(env.METADATA_CONCURRENCY, 2, 1, 4),
+    metadataConcurrency: numberFromEnv(env.METADATA_CONCURRENCY, 1, 1, 4),
   };
 }

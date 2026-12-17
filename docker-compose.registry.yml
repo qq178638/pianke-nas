@@ -17,7 +17,7 @@ services:
       HLS_CONCURRENCY: "1"
       HLS_PRESET: veryfast
       HLS_CRF: "22"
-      METADATA_CONCURRENCY: "2"
+      METADATA_CONCURRENCY: "1"
     volumes:
       - "/volume1/请改成你的视频目录:/media:ro"
       - pianke_data:/data

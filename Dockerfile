@@ -31,7 +31,7 @@ ENV NODE_ENV=production \
     HLS_CONCURRENCY=1 \
     HLS_PRESET=veryfast \
     HLS_CRF=22 \
-    METADATA_CONCURRENCY=2
+    METADATA_CONCURRENCY=1
 
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/package.json ./package.json

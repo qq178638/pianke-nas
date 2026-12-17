@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MediaDatabase, type ScannedFile } from '../src/db.js';
 import { FeedService } from '../src/feed.js';
-import { fingerprint } from '../src/utils.js';
+import { fingerprint, naturalSortKey } from '../src/utils.js';
 
 let root: string;
 let db: MediaDatabase;
@@ -13,7 +13,7 @@ let feed: FeedService;
 function file(title: string, folder: string, bytes = 100): ScannedFile {
   return {
     path: path.join(root, 'media', folder, `${title}.mp4`), root: path.join(root, 'media'), relPath: `${folder}/${title}.mp4`,
-    filename: `${title}.mp4`, title, folder, ext: 'mp4', size: bytes, mtimeMs: 1_700_000_000_000 + bytes, fingerprint: fingerprint(bytes, 1_700_000_000_000 + bytes),
+    filename: `${title}.mp4`, sortKey: naturalSortKey(`${title}.mp4`), title, folder, ext: 'mp4', size: bytes, mtimeMs: 1_700_000_000_000 + bytes, fingerprint: fingerprint(bytes, 1_700_000_000_000 + bytes),
   };
 }
 
@@ -132,5 +132,18 @@ describe('media database and feed', () => {
     db.applyScan(files, [path.join(root, 'media')], Date.now());
     for (const item of files) markReady(item);
     expect(db.folderVideos('旅行', 20, 0).map((row) => row.title)).toEqual(['alpha 1', 'clip 2', 'clip 10']);
+  });
+
+  it('migrates an existing v2 database by backfilling stored sort keys once', () => {
+    const files = [file('clip 10', '旅行', 451), file('clip 2', '旅行', 452)];
+    db.applyScan(files, [path.join(root, 'media')], Date.now());
+    for (const item of files) markReady(item);
+    db.db.exec('DROP INDEX idx_media_folder_sort; ALTER TABLE media DROP COLUMN sort_key; PRAGMA user_version = 2;');
+    db.close();
+    db = new MediaDatabase(path.join(root, 'data'));
+    expect(db.folderVideos('旅行', 20, 0).map((row) => row.title)).toEqual(['clip 2', 'clip 10']);
+    expect((db.db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(3);
+    const keys = db.db.prepare('SELECT sort_key FROM media ORDER BY id').all() as unknown as Array<{ sort_key: string }>;
+    expect(keys.every((row) => row.sort_key.length > 0)).toBe(true);
   });
 });
